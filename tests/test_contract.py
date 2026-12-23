@@ -12,7 +12,7 @@ from conftest import make_settings, migrate
 from app.permissions import ROLE_PERMISSIONS, Permission, Role
 
 CONTRACTS = Path(__file__).parent.parent / "contracts"
-CONTRACT = yaml.safe_load((CONTRACTS / "openapi/identity.openapi.yaml").read_text())
+CONTRACT = yaml.safe_load((CONTRACTS / "openapi/identity.openapi.yaml").read_text(encoding="utf-8"))
 
 
 def simplify(node, spec, optional_null=False):
@@ -100,7 +100,7 @@ def test_operation_matches(app, key):
 
 
 def test_role_matrix_matches_conventions():
-    text = (CONTRACTS / "conventions.md").read_text()
+    text = (CONTRACTS / "conventions.md").read_text(encoding="utf-8")
     header = [Role(r) for r in re.findall(r"`(\w+)`", re.search(r"^\| Permission \|.*$", text, re.M)[0])]
     for permission in Permission:
         row = re.search(rf"^\| `{re.escape(permission)}` \|(.*)\|$", text, re.M)[1]
@@ -119,7 +119,7 @@ def test_migrations_give_the_contract_schema(new_database, tmp_path):
     migrate(settings)
     migrate(settings)  # again, as a second replica would
     with psycopg.connect(reference) as connection:
-        connection.execute((CONTRACTS / "db/identity.sql").read_text())
+        connection.execute((CONTRACTS / "db/identity.sql").read_text(encoding="utf-8"))
 
     def dump(url):
         command = ["pg_dump", "--schema-only", "--no-owner", "--exclude-table=identity.alembic_version", url]

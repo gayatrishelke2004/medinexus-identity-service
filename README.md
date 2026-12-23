@@ -17,11 +17,21 @@ uv run uvicorn --factory app.main:create_app --port 8001
 
 Sign in as an administrator, then list users. API documentation is at <http://localhost:8001/docs>.
 
+Linux and macOS:
+
 ```bash
 TOKEN=$(curl -s localhost:8001/api/v1/dev/token -H 'Content-Type: application/json' -d '{
   "user_id": "0f9a1b77-52c4-4c0a-8a3c-6f1f0e2d3c02", "email": "admin@example.com",
   "display_name": "Local Admin", "role": "reviewer_admin"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 curl -s localhost:8001/api/v1/users -H "Authorization: Bearer $TOKEN"
+```
+
+Windows PowerShell (the commands above work there as they are):
+
+```powershell
+$body = '{"user_id": "0f9a1b77-52c4-4c0a-8a3c-6f1f0e2d3c02", "email": "admin@example.com", "display_name": "Local Admin", "role": "reviewer_admin"}'
+$token = (Invoke-RestMethod -Method Post http://localhost:8001/api/v1/dev/token -ContentType 'application/json' -Body $body).access_token
+Invoke-RestMethod http://localhost:8001/api/v1/users -Headers @{ Authorization = "Bearer $token" } | ConvertTo-Json -Depth 5
 ```
 
 ### For the other services

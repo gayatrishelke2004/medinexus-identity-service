@@ -16,7 +16,7 @@ from app.outbox import LocalDelivery, publish_batch, to_message
 from app.telemetry import JsonFormatter
 
 EVENT_SCHEMA = json.loads(
-    (Path(__file__).parent.parent / "contracts/events/audit.recorded.schema.json").read_text()
+    (Path(__file__).parent.parent / "contracts/events/audit.recorded.schema.json").read_text(encoding="utf-8")
 )
 
 

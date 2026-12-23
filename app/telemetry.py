@@ -33,7 +33,7 @@ class JsonFormatter(logging.Formatter):
         line |= getattr(entry, "fields", {})
         if entry.exc_info:
             line["exception"] = self.formatException(entry.exc_info)
-        return json.dumps(line, ensure_ascii=False)
+        return json.dumps(line)  # ASCII only, since a Windows console may not print everything
 
 
 def configure_logging(level: str) -> None:

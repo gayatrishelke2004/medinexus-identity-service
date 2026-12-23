@@ -34,7 +34,8 @@ def load_or_create_key(path: str) -> rsa.RSAPrivateKey:
             serialization.NoEncryption(),
         )
         temporary = file.with_name(f"{file.name}.{uuid4().hex}")
-        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)  # O_BINARY: Windows only
+        with os.fdopen(os.open(temporary, flags, 0o600), "wb") as f:
             f.write(pem)
         try:
             os.link(temporary, file)  # fails if another process created the key first
