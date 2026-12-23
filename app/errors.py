@@ -26,6 +26,7 @@ TITLES = {
     "token_expired": "Token expired",
     "permission_denied": "Permission denied",
     "role_missing": "No MediNexus role",
+    "user_deactivated": "Account deactivated",
     "caller_not_allowed": "Caller not allowed",
     "not_found": "Not found",
     "method_not_allowed": "Method not allowed",

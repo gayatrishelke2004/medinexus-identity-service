@@ -75,7 +75,19 @@ Calls made with only a service token: Knowledge → Document `getDocumentText`; 
 
 **Role changes.** The token is what counts at request time. `PATCH /users/{id}/role` updates PostgreSQL and then the Entra app role assignment, so the new role takes effect with the user's next token.
 
+**Deactivated users.** Identity checks `is_active` on every call and refuses a deactivated person at once with 403 `user_deactivated`. The other services do not ask Identity, so they accept that person's current token until it expires. No new token carries a MediNexus role **[A]**.
+
 **Local development.** With `AUTH_MODE=dev`, Identity offers `POST /api/v1/dev/token`. It signs a token with the same claims, and other services point `AUTH_JWKS_URL` at `/api/v1/dev/jwks` and set `AUTH_ISSUER=medinexus-dev`. Validation code is the same in both modes. For local service tokens each service signs nothing itself: it sends `DEV_SERVICE_TOKEN`, which `python -m app.dev_service_token <service>` in the Identity repository prints. Services must refuse to start with `AUTH_MODE=dev` when `ENVIRONMENT=production`.
+
+Every service uses the same local values, and `.env.example` carries them:
+
+```
+AUTH_MODE=dev
+ENTRA_TENANT_ID=00000000-0000-4000-8000-000000000001
+ENTRA_AUDIENCE=00000000-0000-4000-8000-000000000002
+AUTH_ISSUER=medinexus-dev
+AUTH_JWKS_URL=http://localhost:8001/api/v1/dev/jwks
+```
 
 **Local events without Service Bus.** When `AUTH_MODE=dev` and `SERVICEBUS_CONNECTION` is empty, events travel over HTTP. If either condition is not met, services use Service Bus and the route below does not exist. The event envelope, outbox, inbox and handlers are the same in both modes; only the transport differs.
 
@@ -150,7 +162,7 @@ Every error is `application/problem+json` (RFC 9457) in the `Problem` shape. Fas
 |---|---|
 | 400 | `bad_request` |
 | 401 | `token_missing`, `token_invalid`, `token_expired` |
-| 403 | `permission_denied`, `role_missing`, `caller_not_allowed`, `user_context_required`, `index_not_allowed`, `own_request` |
+| 403 | `permission_denied`, `role_missing`, `user_deactivated`, `caller_not_allowed`, `user_context_required`, `index_not_allowed`, `own_request` |
 | 404 | `not_found` (also when the item exists but the caller may not see it) |
 | 409 | `invalid_state`, `stale_version`, `idempotency_conflict`, `run_in_progress`, `stream_expired`, `already_exists`, `already_decided`, `cannot_change_own_role`, `last_admin` |
 | 413 / 415 | `file_too_large` / `unsupported_file_type` |

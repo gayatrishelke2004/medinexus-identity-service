@@ -48,7 +48,7 @@ class Users:
                 last_change = await session.scalar(
                     select(func.max(RoleChangeRow.changed_at)).where(RoleChangeRow.user_id == user.id)
                 )
-                if last_change is None or principal.not_before > last_change + ROLE_PROPAGATION:
+                if last_change is None or principal.issued_at >= last_change + ROLE_PROPAGATION:
                     _change_role(session, user, token_role, principal, "Changed in Entra ID")
                     record(
                         session,
@@ -67,6 +67,11 @@ class Users:
     async def ensure_active(self, principal: Principal) -> None:
         async with self._sessions.begin() as session:
             await self._own_row(session, principal)
+
+    async def refuse_deactivated(self, principal: Principal) -> None:
+        async with self._sessions() as session:
+            if await session.scalar(select(User.is_active).where(User.id == principal.id)) is False:
+                raise _deactivated(principal)
 
     async def _own_row(self, session: AsyncSession, principal: Principal) -> User:
         user = await session.get(User, principal.id, with_for_update={"key_share": True})
@@ -96,7 +101,7 @@ class Users:
                     details={"role": user.role, "origin": "first_sign_in"},
                 )
         if not user.is_active:
-            raise ApiError(403, "permission_denied", "Your account is deactivated", actor=principal)
+            raise _deactivated(principal)
         return user
 
     async def _release_email(self, session: AsyncSession, email: str, principal: Principal) -> None:
@@ -353,6 +358,10 @@ class _KeyTaken(Exception):
 async def purge_idempotency_keys(session: AsyncSession, key: UUID | None = None) -> None:
     query = delete(IdempotencyKey).where(IdempotencyKey.created_at < datetime.now(UTC) - IDEMPOTENCY_LIFETIME)
     await session.execute(query.where(IdempotencyKey.key == key) if key else query)
+
+
+def _deactivated(principal: Principal) -> ApiError:
+    return ApiError(403, "user_deactivated", "Your account is deactivated", actor=principal)
 
 
 async def _find(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> User:

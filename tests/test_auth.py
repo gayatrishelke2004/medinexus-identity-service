@@ -63,6 +63,7 @@ async def test_missing_token(api):
         {"oid": 5},
         {"nbf": datetime.now(UTC) + timedelta(minutes=30)},
         {"nbf": None},
+        {"iat": None},
         {"exp": None},
         {"scp": "something_else"},
         {"scp": None},  # neither a user token nor a service token

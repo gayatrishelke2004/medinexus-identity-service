@@ -57,7 +57,7 @@ same validation code) and Azure Service Bus (a fake publisher). PostgreSQL is re
   with no role rather than too much. A `pending` that stays means the service stopped halfway; retry it the same way.
 - **Roles changed directly in Entra ID** are taken over at the next `GET /me`, but only from a token issued at least five
   minutes after the last change made here. Otherwise an older token would undo that change.
-- **Deactivated people** are refused by this service at once. The other services accept their current token until it
+- **Deactivated people** are refused by this service at once (403 `user_deactivated`). The other services accept their current token until it
   expires, because they do not ask Identity.
 - **Nobody changes their own role or deactivates themselves**, and the last active administrator cannot be removed.
 - **Audit:** every change and every 403 is stored in `identity.outbox_events` in the same transaction as the change, and

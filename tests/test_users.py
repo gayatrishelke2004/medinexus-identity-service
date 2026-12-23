@@ -186,16 +186,24 @@ async def test_deactivated_people_are_out_at_once(api):
     path = f"/api/v1/users/{second}"
     response = await api.client.patch(path, json={"is_active": False}, headers=await api.auth())
     assert response.json()["is_active"] is False
-    assert_problem(await api.client.get("/api/v1/me", headers=theirs), 403, "permission_denied")
+    assert_problem(await api.client.get("/api/v1/me", headers=theirs), 403, "user_deactivated")
     # The token is still valid and says administrator.
     assert_problem(
-        await api.client.patch(path, json={"is_active": True}, headers=theirs), 403, "permission_denied"
+        await api.client.patch(path, json={"is_active": True}, headers=theirs), 403, "user_deactivated"
     )
     response = await api.client.patch(path, json={"is_active": True}, headers=await api.auth())
     assert response.json()["role"] == "reviewer_admin"
     assert (await api.client.get("/api/v1/me", headers=theirs)).status_code == 200
     actions = await api.actions()
     assert actions.count("user.deactivated") == actions.count("user.reactivated") == 1
+
+
+async def test_deactivated_person_without_admin_rights(api):
+    theirs = await api.auth("clinician", NURSE)
+    await api.client.get("/api/v1/me", headers=theirs)
+    await api.client.patch(f"/api/v1/users/{NURSE}", json={"is_active": False}, headers=await api.auth())
+    for path in ("/api/v1/me", "/api/v1/users"):
+        assert_problem(await api.client.get(path, headers=theirs), 403, "user_deactivated")
 
 
 async def test_rename_and_empty_patch(api):

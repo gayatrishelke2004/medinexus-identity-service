@@ -31,7 +31,7 @@ class Principal:
     kind: Literal["user", "service"]
     id: UUID
     role: Role | None
-    not_before: datetime
+    issued_at: datetime
     name: str | None = None
     username: str | None = None
 
@@ -116,12 +116,12 @@ class TokenValidator:
                 audience=self._settings.entra_audience,
                 issuer=self._settings.auth_issuer,
                 leeway=CLOCK_SKEW_SECONDS,
-                options={"require": ["exp", "nbf", "iss", "aud"]},
+                options={"require": ["exp", "nbf", "iat", "iss", "aud"]},
             )
             if str(claims.get("tid", "")).lower() != str(self._settings.entra_tenant_id):
                 raise invalid
             subject = UUID(claims["oid"])
-            not_before = datetime.fromtimestamp(int(claims["nbf"]), UTC)
+            issued_at = datetime.fromtimestamp(int(claims["iat"]), UTC)
         except jwt.ExpiredSignatureError as exc:
             raise ApiError(401, "token_expired", "The access token has expired") from exc
         except (jwt.PyJWTError, KeyError, ValueError, TypeError, AttributeError, OverflowError) as exc:
@@ -133,7 +133,7 @@ class TokenValidator:
         if "scp" not in claims:
             if SERVICE_ROLE not in roles:
                 raise invalid
-            return Principal("service", subject, None, not_before)
+            return Principal("service", subject, None, issued_at)
         if USER_SCOPE not in str(claims["scp"]).split():
             raise invalid
         mine = [Role(r) for r in roles if r in set(Role)]
@@ -142,10 +142,10 @@ class TokenValidator:
                 403,
                 "role_missing",
                 "Your account needs exactly one MediNexus role. Ask an administrator.",
-                actor=Principal("user", subject, None, not_before),
+                actor=Principal("user", subject, None, issued_at),
             )
         return Principal(
-            "user", subject, mine[0], not_before, claims.get("name"), claims.get("preferred_username")
+            "user", subject, mine[0], issued_at, claims.get("name"), claims.get("preferred_username")
         )
 
 
@@ -166,6 +166,7 @@ async def current_user(request: Request, _: Any = Depends(bearer)) -> Principal:
 def require(permission: Permission) -> Callable[..., Awaitable[Principal]]:
     async def check(request: Request, principal: Principal = Depends(current_user)) -> Principal:
         if principal.role is None or permission not in ROLE_PERMISSIONS[principal.role]:
+            await request.app.state.users.refuse_deactivated(principal)
             raise ApiError(403, "permission_denied", "Your role does not allow this", actor=principal)
         # A deactivated administrator keeps a valid token for a while and must not reactivate themselves.
         await request.app.state.users.ensure_active(principal)
