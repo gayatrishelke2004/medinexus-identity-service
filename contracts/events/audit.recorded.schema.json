@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:medinexus:event:audit.recorded:1",
+  "title": "audit.recorded",
+  "description": "One audit-trail entry for an action no other event covers: user and role changes, uploads, publishing, opening a case document, case edits, payer sends, and every refused request. The Audit service writes its own entries straight to its table.",
+  "x-producer": "any service",
+  "x-consumers": [
+    "audit"
+  ],
+  "x-in-requirements": false,
+  "type": "object",
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event; also the Service Bus message_id"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^/medinexus/(identity|document|knowledge|orchestration|workflow|audit)$"
+    },
+    "type": {
+      "const": "audit.recorded"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Id of the thing the event is about"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "const": "urn:medinexus:event:audit.recorded:1"
+    },
+    "correlationid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "description": "W3C trace context"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "type": "string",
+          "enum": [
+            "identity",
+            "document",
+            "knowledge",
+            "orchestration",
+            "workflow",
+            "audit"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z_]+(\\.[a-z_]+)+$"
+        },
+        "actor_type": {
+          "type": "string",
+          "enum": [
+            "user",
+            "service"
+          ]
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor_role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "clinician",
+                "medical_researcher",
+                "claims_staff",
+                "authorization_coordinator",
+                "knowledge_manager",
+                "reviewer_admin"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resource_type": {
+          "type": "string"
+        },
+        "resource_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "success",
+            "denied",
+            "failure"
+          ]
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Ids, codes and old/new values only. Never patient data, message text or tokens."
+        }
+      },
+      "required": [
+        "service",
+        "action",
+        "actor_type",
+        "actor_id",
+        "actor_role",
+        "resource_type",
+        "resource_id",
+        "outcome",
+        "details"
+      ]
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "correlationid",
+    "data"
+  ]
+}

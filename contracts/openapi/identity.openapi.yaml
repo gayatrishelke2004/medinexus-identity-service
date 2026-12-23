@@ -1,0 +1,821 @@
+openapi: 3.1.0
+info:
+  title: MediNexus Identity Service
+  version: 1.0.0
+  description: Users, roles and permissions. User ids are Entra object ids (`oid`), so no other service needs a
+    lookup.
+servers:
+- url: http://localhost:8001
+  description: Local
+security:
+- bearerAuth: []
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Current user, role and permissions
+      tags:
+      - me
+      description: Creates the user row on first sign-in when the token carries a valid role.
+      x-callers:
+      - user
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: List users
+      tags:
+      - users
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - clinician
+          - medical_researcher
+          - claims_staff
+          - authorization_coordinator
+          - knowledge_manager
+          - reviewer_admin
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Matches name or email
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: createUser
+      summary: Add a user and assign a role
+      tags:
+      - users
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/users/{user_id}:
+    get:
+      operationId: getUser
+      summary: One user
+      tags:
+      - users
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    patch:
+      operationId: updateUser
+      summary: Rename, deactivate or reactivate a user
+      tags:
+      - users
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/users/{user_id}/role:
+    patch:
+      operationId: changeUserRole
+      summary: Change a user's role
+      tags:
+      - users
+      description: Writes the database, then assigns the matching Entra app role. Refused with `cannot_change_own_role`
+        or `last_admin` (409).
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleChange'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/roles:
+    get:
+      operationId: listRoles
+      summary: Roles and their permissions
+      tags:
+      - roles
+      x-permission: users.manage
+      x-callers:
+      - user
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/dev/token:
+    post:
+      operationId: createDevToken
+      summary: Issue a local development token
+      tags:
+      - dev
+      description: Registered only when AUTH_MODE=dev; 404 otherwise.
+      x-callers:
+      - user
+      security: []
+      x-dev-only: true
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DevTokenRequest'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/dev/jwks:
+    get:
+      operationId: getDevJwks
+      summary: Signing keys for local development tokens
+      tags:
+      - dev
+      description: Registered only when AUTH_MODE=dev.
+      x-callers:
+      - user
+      security: []
+      x-dev-only: true
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /health:
+    get:
+      operationId: health
+      summary: Liveness
+      tags:
+      - health
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /ready:
+    get:
+      operationId: ready
+      summary: Readiness, checks dependencies
+      tags:
+      - health
+      description: Returns 503 with the same body when a dependency is down.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Entra ID v2.0 access token: a user''s, or a service''s managed identity token. See conventions.md.'
+  headers:
+    CorrelationId:
+      schema:
+        type: string
+        format: uuid
+      description: Correlation ID of this request
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Created by the gateway when absent. Always echoed and propagated.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Replays the first response for 24 hours. Required from service callers, recommended from the
+        frontend.
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Missing, expired or invalid token
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller's role does not allow this
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Not found, or not visible to the caller
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: State or version conflict
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Validation failed
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Rate limit reached; see Retry-After
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UpstreamError:
+      description: A dependency failed
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: Temporarily unavailable
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem document, served as application/problem+json. Every error in every service has
+        this shape.
+      properties:
+        type:
+          type: string
+          description: URN `urn:medinexus:problem:<code>`
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable machine-readable code, see conventions.md
+        detail:
+          anyOf:
+          - type: string
+            description: Safe to show to a user; never contains patient data or stack traces
+          - type: 'null'
+        instance:
+          anyOf:
+          - type: string
+            description: Request path
+          - type: 'null'
+        correlation_id:
+          type: string
+          format: uuid
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Present on validation_error
+      required:
+      - type
+      - title
+      - status
+      - code
+      - correlation_id
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+          description: Dotted path, for example `patient.member_id`
+        message:
+          type: string
+      required:
+      - field
+      - message
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - unavailable
+        service:
+          type: string
+          enum:
+          - identity
+          - document
+          - knowledge
+          - orchestration
+          - workflow
+          - audit
+        version:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+            - ok
+            - unavailable
+      required:
+      - status
+      - service
+      - version
+    Role:
+      type: string
+      enum:
+      - clinician
+      - medical_researcher
+      - claims_staff
+      - authorization_coordinator
+      - knowledge_manager
+      - reviewer_admin
+    Permission:
+      type: string
+      enum:
+      - chat.use
+      - research.use
+      - documents.upload
+      - cases.manage
+      - approvals.decide
+      - users.manage
+      - documents.publish
+      - gaps.review
+      - audit.read
+      - evaluations.read
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Entra object id
+        email:
+          type: string
+        display_name:
+          type: string
+        role:
+          anyOf:
+          - $ref: '#/components/schemas/Role'
+          - type: 'null'
+        is_active:
+          type: boolean
+        role_sync_status:
+          type: string
+          enum:
+          - pending
+          - synced
+          - failed
+          description: Whether Entra ID already carries this role. The new role applies to tokens issued after `synced`.
+        last_seen_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - display_name
+      - role
+      - is_active
+      - role_sync_status
+      - last_seen_at
+      - created_at
+      - updated_at
+    Me:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          description: Derived from the role in the token. The frontend shows or hides modules with this list.
+      required:
+      - user
+      - permissions
+    UserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Pass as `cursor` to get the next page; null on the last page.
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    UserCreate:
+      type: object
+      description: The person must already exist in the Entra tenant; the service resolves the email to an object
+        id through Microsoft Graph.
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        display_name:
+          type: string
+          description: Defaults to the Entra display name
+      required:
+      - email
+      - role
+      additionalProperties: false
+    UserUpdate:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+        is_active:
+          type: boolean
+          description: false removes the Entra app role, so no new token carries a MediNexus role
+      additionalProperties: false
+    RoleChange:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - role
+      additionalProperties: false
+    RoleInfo:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        label:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+      required:
+      - role
+      - label
+      - permissions
+    RoleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleInfo'
+      required:
+      - items
+    DevTokenRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+      required:
+      - user_id
+      - email
+      - display_name
+      - role
+      additionalProperties: false
+    DevToken:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+      required:
+      - access_token
+      - token_type
+      - expires_in

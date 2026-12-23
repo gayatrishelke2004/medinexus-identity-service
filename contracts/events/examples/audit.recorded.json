@@ -1,0 +1,26 @@
+{
+  "specversion": "1.0",
+  "id": "11111111-2222-4333-8444-555555555507",
+  "source": "/medinexus/identity",
+  "type": "audit.recorded",
+  "subject": "7b0c2c1e-3f5a-4a55-9d0e-1d2f3a4b5c01",
+  "time": "2026-12-23T06:30:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:medinexus:event:audit.recorded:1",
+  "correlationid": "99999999-8888-4777-8666-555555555555",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "data": {
+    "service": "identity",
+    "action": "user.role_changed",
+    "actor_type": "user",
+    "actor_id": "0f9a1b77-52c4-4c0a-8a3c-6f1f0e2d3c02",
+    "actor_role": "reviewer_admin",
+    "resource_type": "user",
+    "resource_id": "7b0c2c1e-3f5a-4a55-9d0e-1d2f3a4b5c01",
+    "outcome": "success",
+    "details": {
+      "from": "clinician",
+      "to": "knowledge_manager"
+    }
+  }
+}
