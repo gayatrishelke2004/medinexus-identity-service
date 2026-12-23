@@ -168,7 +168,10 @@ Every error is `application/problem+json` (RFC 9457) in the `Problem` shape. Fas
 | 413 / 415 | `file_too_large` / `unsupported_file_type` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` |
+| 500 | `internal_error` |
 | 502 / 503 | `upstream_error` / `unavailable` |
+
+`internal_error` is for unexpected errors: a catch-all handler logs the exception with the correlation ID and returns the `Problem` shape with a fixed `detail`. Any operation can return it, so the OpenAPI files do not list 500 per operation. `run.failed` uses the same code.
 
 `detail` never holds patient data, stack traces or names of internal hosts.
 
@@ -236,7 +239,13 @@ Every error is `application/problem+json` (RFC 9457) in the `Problem` shape. Fas
 ## 10. Patient data and AI safety
 
 - Synthetic or de-identified data only. PostgreSQL and the user's own screen may show it; prompts, embeddings, logs, traces, events and Langfuse may not.
-- The service that calls the model masks the text first (Document, Knowledge, Orchestration, Audit). Placeholders are `[PATIENT_NAME_1]`, `[MEMBER_ID_1]`, `[DATE_OF_BIRTH_1]`, `[PHONE_1]`, `[EMAIL_1]`, `[ADDRESS_1]`, `[RECORD_NUMBER_1]`, numbered per value within a run. Orchestration keeps the mapping in Redis for the run only, to fill placeholders in the draft shown to the user.
+- The service that calls the model masks the text first (Document, Knowledge, Orchestration, Audit). Placeholders are `[PATIENT_NAME_1]`, `[MEMBER_ID_1]`, `[DATE_OF_BIRTH_1]`, `[PHONE_1]`, `[EMAIL_1]`, `[ADDRESS_1]`, `[RECORD_NUMBER_1]`, numbered per value within a run. Orchestration keeps the mapping only in the memory of the process running the run, to fill placeholders in the draft shown to the user. It is never written to Redis, PostgreSQL, LangGraph checkpoints or logs.
+- Because the mapping is lost when the process ends or the run pauses:
+  - Fill placeholders and store the finished message, its cards and the Workflow case **before** the interrupt for approval.
+  - A resumed run uses fixed text and stored records. It makes no model call and fills no earlier placeholder.
+  - A run whose process dies is not continued from its checkpoint. It ends as `failed`, and the user can send the message again.
+  - Placeholders mean something only within one run. Build chat history for a new run from the stored messages and mask it again; never reuse masked text from an earlier run.
+- The Redis stream buffer does hold the text as the user sees it, identifiers included, for up to one hour, because reconnecting needs it.
 - Document and web text goes into prompts as clearly delimited data. It never changes the plan, the tools or the user's permissions.
 - Every prompt and answer passes Azure AI Content Safety.
 - An answer with no supported statement is not shown: outcome `no_source` or `blocked`, with a `knowledge.gap` event.
